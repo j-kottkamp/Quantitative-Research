@@ -1,9 +1,12 @@
-from imports import np, pd, coint_johansen, adfuller, plt, datetime
+from imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant
 from utils.live_stock_data import get_stock_data
-from statsmodels.tsa.vector_ar.var_model import VAR
-from statsmodels.api import OLS, add_constant
 
-
+'''
+You have found the "hidden Gem" of this repo. 
+This is still work in progress, but expect to see this part implemented in the GUI soon.
+Till then, feel free to try it out yourself, as always "cd main" then "python -m scripts.johansen_test".
+Also if you'd like to connect or add to this repository, my inbox is always open.
+'''
 
 def build_data(tickers = ["PEP", "KO"]):
     data = {"ticker": None,
@@ -131,21 +134,8 @@ def plot_metrics(Y, tickers, vector, spread, pval, z_score):
     plt.tight_layout(rect=[0, 0, 1, 0.96])
     plt.show()
 
-
-def main(backtest=True, plot=False):
-    '''
-    - pairs: 2d list with each item containing 2 correct ticker symbols in string
-    format.
-    - vector: 1d list with each item being a float representing the beta of the ticker.
-    Normalized to ticker one so should be [1. , -x.x]
-    - pval: result of the adf test, representing the stationarity of the spread. 
-    The smaller the more stationary the spread is. Optimal < 0.001
-    - strength: 1 represents a 99% confidence in cointegration
-    '''
-    results = []
-    trade_dfs = {}
-    
-    pairs_2 = [
+# Default pairs for debugging
+pairs = [
         ["AAPL", "MSFT"], ["GOOG", "META"], ["CSCO", "JNPR"], ["INTC", "AMD"],
         ["KO", "PEP"], ["PG", "CL"], ["PM", "MO"], ["XOM", "CVX"],
         ["SLB", "HAL"], ["COP", "OXY"], ["JPM", "BAC"], ["V", "MA"],
@@ -158,9 +148,21 @@ def main(backtest=True, plot=False):
         ["NEE", "DUK"], ["BA", "LMT"], ["MMM", "HON"], ["CMCSA", "CHTR"],
         ["NOW", "WDAY"], ["SPGI", "MCO"], ["LRCX", "AMAT"]
     ]
-    pairs = [["CSCO", "JNPR"], ["HD", "LOW"], ["GLD", "IAU"], ["NVDA", "AVGO"]]
 
-    for pair in pairs_2:
+def main(backtest=True, plot=False, pairs=pairs):
+    '''
+    - pairs: 2d list with each item containing 2 correct ticker symbols in string
+    format.
+    - vector: 1d list with each item being a float representing the beta of the ticker.
+    Normalized to ticker one so should be [1. , -x.x]
+    - pval: result of the adf test, representing the stationarity of the spread. 
+    The smaller the more stationary the spread is. Optimal < 0.001
+    - strength: 1 represents a 99% confidence in cointegration
+    '''
+    results = []
+    trade_dfs = {}
+
+    for pair in pairs:
         Y, tickers = build_data(tickers = pair)
 
         optimal_lag = select_optimal_lag(Y)
@@ -172,7 +174,7 @@ def main(backtest=True, plot=False):
             strength = result.lr1[0] / result.cvt[0, 1] # trace stat / 95% confidence value
             
             spread = pd.Series(spread)
-            z_score = (spread - spread.rolling(30).mean()) / spread.rolling(30).std()
+            z_score = (spread - spread.rolling(30).mean()) / spread.rolling(30).std() # z_score (moving average)
             
             trade_df = backtest_pair(Y, vector, spread, z_score)
             num_trades = len(trade_df["exit"])
@@ -229,6 +231,20 @@ def main(backtest=True, plot=False):
     for pair in results_df_filtered["pair"]:
         print(f"\n{pair}")
         print(trade_dfs[pair])
+    
+    try:
+        result_dict = {
+            "results": results_df, 
+            "stock_df": Y, 
+            "tickers": tickers, 
+            "hedge_ratio_vector": vector, 
+            "spread": spread, 
+            "pval": pval, 
+            "z_score": z_score
+        }
+        return result_dict
+    except:
+        return results_df
     
 if __name__ == "__main__":
     main()

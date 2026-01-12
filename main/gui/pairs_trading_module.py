@@ -1,0 +1,90 @@
+from imports import np, pd, plt, st
+from utils.johansen_test import main
+
+class PairsTradingConfig:
+    def __init__(self):
+        self.ticker_1 = None
+        self.ticker_2 = None
+    
+    def default_sidebar(self):
+        self.ticker_1 = st.sidebar.text_input(
+            "Enter the first ticker symbol",
+            value="CAT"
+        )
+        
+        self.ticker_2 = st.sidebar.text_input(
+            "Enter the second ticker symbol",
+            value="DE"
+        )
+        
+    def create_pair(self):
+        return [[self.ticker_1, self.ticker_2]]
+    
+    def plot_metrics(self, result_dict):
+        tickers, pval, vector, z_score, spread, Y = (
+        result_dict[k] for k in ["tickers", "pval", "hedge_ratio_vector", "z_score", "spread", "stock_df"]
+        )
+
+        st.title("Pair Trading Analysis")
+        st.subheader(f"{tickers[0]} & {tickers[1]}")
+
+        # Key statistics
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st.metric(label="ADF p-value", value=f"{pval:.4f}")
+        with col2:
+            st.metric(label="Hedge Ratio", value=f"{vector[1]:.4f}")
+        with col3:
+            st.metric(label="Latest Z-score", value=f"{z_score.iloc[-1]:.2f}")
+
+        # Matplotlib figure
+        fig, axs = plt.subplots(3, 1, figsize=(12, 10), sharex=True)
+        fig.suptitle(
+            f"Pair Analysis: {tickers[0]} & {tickers[1]} | ADF p-value: {pval:.4f}",
+            fontsize=14, fontweight="bold"
+        )
+
+        # 1) Price series
+        axs[0].plot(Y[tickers[0]], label=tickers[0], linewidth=2)
+        axs[0].plot(Y[tickers[1]] * abs(vector[1]), label=f"{vector[1]:.2f} × {tickers[1]}", linewidth=2)
+        axs[0].set_ylabel("Price")
+        axs[0].set_title("Price Series")
+        axs[0].legend()
+
+        # 2) Spread
+        axs[1].plot(spread, color="darkgreen", linewidth=2)
+        axs[1].set_ylabel("Spread")
+        axs[1].set_title(f"Spread = {tickers[0]} - {vector[1]:.4f} × {tickers[1]}")
+
+        # 3) Z-score
+        axs[2].plot(z_score, color="darkred", linewidth=2)
+        axs[2].axhline(1.5, color="gray", linestyle="--", lw=1)
+        axs[2].axhline(-1.5, color="gray", linestyle="--", lw=1)
+        axs[2].axhline(0, color="black", linestyle="--", lw=1)
+        axs[2].set_ylabel("Z-score")
+        axs[2].set_title("Z-score of Spread")
+        axs[2].set_xlabel("Time")
+
+        plt.tight_layout(rect=[0, 0, 1, 0.96])
+
+        # Show in Streamlit
+        st.pyplot(fig)
+
+        # Optionally: Interactive checkboxes for toggling views
+        with st.expander("🔍 View raw data"):
+            st.write("**Price Data (first 10 rows):**")
+            st.dataframe(Y.head(10))
+            st.write("**Spread (first 10 rows):**")
+            st.dataframe(spread.head(10))
+            st.write("**Z-score (first 10 rows):**")
+            st.dataframe(z_score.head(10))
+    
+    def pairs_trading_default(self):
+        self.default_sidebar()
+        pair = self.create_pair()
+        
+        result_dict = main(pairs=pair)
+        st.dataframe(result_dict["results"])
+        self.plot_metrics(result_dict)
+        
+        
