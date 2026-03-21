@@ -1,4 +1,4 @@
-from imports import st
+from main.imports import st
 
 def main_config_page():
     st.set_page_config(layout="wide")
@@ -9,6 +9,6 @@ def main_config_page():
 
     application = st.sidebar.selectbox(
         "Select App",
-        ("Option Pricing Module", "Option Data Analysis", "Stock Data Analysis", "GBM Generator")
+        ("Option Pricing Module", "Option Data Analysis", "Stock Data Analysis", "GBM Generator", "Pairs Trading")
     )
     return application

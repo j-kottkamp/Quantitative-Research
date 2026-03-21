@@ -1,12 +1,12 @@
 import os
-import runpy
-from main.scripts.open_gui import main
 
 cwd = os.getcwd()
+os.chdir('main')
+print(os.getcwd())
 
-os.chdir("main")
 
 try:
+    from main.scripts.open_gui import main
     main()
 finally:
     os.chdir(cwd)
