@@ -1,10 +1,23 @@
-from imports import np, pd, plt, st
+from imports import np, pd, plt, st, random
 from utils.johansen_test import main
 
 class PairsTradingConfig:
     def __init__(self):
         self.ticker_1 = None
         self.ticker_2 = None
+        self.random_pairs = [
+        ["AAPL", "MSFT"], ["GOOG", "META"], ["CSCO", "JNPR"], ["INTC", "AMD"],
+        ["KO", "PEP"], ["PG", "CL"], ["PM", "MO"], ["XOM", "CVX"],
+        ["SLB", "HAL"], ["COP", "OXY"], ["JPM", "BAC"],
+        ["T", "VZ"], ["WMT", "COST"], ["HD", "LOW"], ["GLD", "IAU"],
+        ["QQQ", "VGT"], ["IWM", "VTWO"], ["LUV", "DAL"], ["UNP", "CSX"],
+        ["NFLX", "DIS"], ["EBAY", "AMZN"], ["ORCL", "SAP"], ["ADBE", "CRM"],
+        ["ABT", "MDT"], ["JNJ", "PFE"], ["CAT", "DE"], ["UPS", "FDX"],
+        ["NVDA", "AVGO"], ["NKE", "UAA"], ["MCD", "SBUX"], ["GS", "MS"],
+        ["WFC", "C"], ["TGT", "WMT"], ["UNH", "HUM"], ["MDT", "BSX"],
+        ["NEE", "DUK"], ["BA", "LMT"], ["MMM", "HON"], ["CMCSA", "CHTR"],
+        ["NOW", "WDAY"], ["SPGI", "MCO"], ["LRCX", "AMAT"]
+    ]
     
     def default_sidebar(self):
         self.ticker_1 = st.sidebar.text_input(
@@ -16,6 +29,10 @@ class PairsTradingConfig:
             "Enter the second ticker symbol",
             value="DE"
         )
+        
+        random_pair = st.sidebar.button("Generate Random Pair")
+        
+        return random_pair
         
     def create_pair(self):
         return [[self.ticker_1, self.ticker_2]]
@@ -80,10 +97,24 @@ class PairsTradingConfig:
             st.dataframe(z_score.head(10))
     
     def pairs_trading_default(self):
-        self.default_sidebar()
-        pair = self.create_pair()
         
-        result_dict = main(pairs=pair)
+        
+        random_pair = self.default_sidebar()
+        if not random_pair:
+            pair = self.create_pair()
+            result_dict = main(pairs=pair)
+            
+        else:
+            cointegrated = False
+            while not cointegrated:
+                pair = [random.choice(self.random_pairs)]
+                try:
+                    result_dict = main(pairs=pair)
+                    cointegrated = True
+                except:
+                    continue
+        
+        
         st.dataframe(result_dict["results"])
         self.plot_metrics(result_dict)
         

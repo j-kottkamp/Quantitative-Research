@@ -190,7 +190,7 @@ class OptionAnalysisConfig:
                     f"${df['bsm_market_diff'].max():.3f}"
                 ]
             })
-            st.table(market_stats.style.hide_index())
+            st.table(market_stats.style)
             
         with col2:
             st.markdown("##### Volatility Comparison")

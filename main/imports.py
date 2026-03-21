@@ -20,6 +20,7 @@ from statsmodels.tsa.stattools import adfuller
 from statsmodels.tsa.vector_ar.vecm import coint_johansen
 from statsmodels.tsa.vector_ar.var_model import VAR
 from statsmodels.api import OLS, add_constant
+import random
 
 
 
@@ -41,6 +42,7 @@ __all__ = [
     'json',
     'scipy',
     'Ticker',
+    'random',
     'requests',
     'adfuller',
     'minimize',

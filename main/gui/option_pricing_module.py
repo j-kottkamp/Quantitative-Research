@@ -188,7 +188,7 @@ class OptionPricingConfig:
             "Parameter": ["Spot Price", "Strike Price", "Risk-free Rate", "Volatility", "Time to Maturity"],
             "Value": [self.S, self.K, f"{self.r:.2%}", f"{self.sigma:.2%}", f"{self.T:.2f} years"]
         })
-        st.table(params_df.style.hide_index())
+        st.table(params_df.style)
         
         self.show_option_prices()
                

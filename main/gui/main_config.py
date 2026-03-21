@@ -1,4 +1,4 @@
-from imports import st
+from main.imports import st
 
 def main_config_page():
     st.set_page_config(layout="wide")

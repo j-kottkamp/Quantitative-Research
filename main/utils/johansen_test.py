@@ -1,4 +1,4 @@
-from imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant
+from imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant, st
 from utils.live_stock_data import get_stock_data
 
 '''
@@ -134,25 +134,11 @@ def plot_metrics(Y, tickers, vector, spread, pval, z_score):
     plt.tight_layout(rect=[0, 0, 1, 0.96])
     plt.show()
 
-# Default pairs for debugging
-pairs = [
-        ["AAPL", "MSFT"], ["GOOG", "META"], ["CSCO", "JNPR"], ["INTC", "AMD"],
-        ["KO", "PEP"], ["PG", "CL"], ["PM", "MO"], ["XOM", "CVX"],
-        ["SLB", "HAL"], ["COP", "OXY"], ["JPM", "BAC"], ["V", "MA"],
-        ["T", "VZ"], ["WMT", "COST"], ["HD", "LOW"], ["GLD", "IAU"],
-        ["QQQ", "VGT"], ["IWM", "VTWO"], ["LUV", "DAL"], ["UNP", "CSX"],
-        ["NFLX", "DIS"], ["EBAY", "AMZN"], ["ORCL", "SAP"], ["ADBE", "CRM"],
-        ["ABT", "MDT"], ["JNJ", "PFE"], ["CAT", "DE"], ["UPS", "FDX"],
-        ["NVDA", "AVGO"], ["NKE", "UAA"], ["MCD", "SBUX"], ["GS", "MS"],
-        ["WFC", "C"], ["TGT", "WMT"], ["UNH", "HUM"], ["MDT", "BSX"],
-        ["NEE", "DUK"], ["BA", "LMT"], ["MMM", "HON"], ["CMCSA", "CHTR"],
-        ["NOW", "WDAY"], ["SPGI", "MCO"], ["LRCX", "AMAT"]
-    ]
-
-def main(backtest=True, plot=False, pairs=pairs):
+def main(pairs, backtest=True, plot=False):
     '''
     - pairs: 2d list with each item containing 2 correct ticker symbols in string
     format.
+    Returns:
     - vector: 1d list with each item being a float representing the beta of the ticker.
     Normalized to ticker one so should be [1. , -x.x]
     - pval: result of the adf test, representing the stationarity of the spread. 
@@ -207,9 +193,20 @@ def main(backtest=True, plot=False, pairs=pairs):
             # --- plotting ---
         
         else:
-            pass
+            try:
+                st.error(f"The pair {tickers[0]} & {tickers[1]} is not cointegrated.")
+                st.info("Try different pairs or click random pair generator in the sidebar.")
+                break
+                
+            except:
+                raise ValueError(f"The pair {tickers[0]} & {tickers[1]} is not cointegrated.")
+            
+            
+            
             
     results_df = pd.DataFrame(results)
+    
+    print("All Results data \n", results_df.head(20))
 
     results_df_filtered = results_df[
         (results_df["p_value"] < 0.02) &

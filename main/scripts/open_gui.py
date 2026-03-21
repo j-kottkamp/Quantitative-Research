@@ -1,11 +1,9 @@
-from imports import st, pd, np, plt, sns
-from models.bsm import BSMModel
-from gui.option_pricing_module import OptionPricingConfig
-from gui.option_analysis_module import OptionAnalysisConfig
-from gui.gbm_generator_module import GBMGeneratorConfig
-from gui.stock_data_module import StockDataConfig
-from gui.pairs_trading_module import PairsTradingConfig
-from gui.main_config import main_config_page
+from main.gui.option_pricing_module import OptionPricingConfig
+from main.gui.option_analysis_module import OptionAnalysisConfig
+from main.gui.gbm_generator_module import GBMGeneratorConfig
+from main.gui.stock_data_module import StockDataConfig
+from main.gui.pairs_trading_module import PairsTradingConfig
+from main.gui.main_config import main_config_page
 
 
 
