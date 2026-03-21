@@ -1,9 +1,9 @@
-from imports import st, pd, plt, np, sns, datetime
-from models.bsm import BSMModel
-from models.msm import MSMModel
-from utils.create_heatmap import create_heatmap_matrix
-from utils.calc_time_delta import calc_time_delta
-from utils.calc_profit import profit_simulation
+from main.imports import st, pd, plt, np, sns, datetime
+from main.models.bsm import BSMModel
+from main.models.msm import MSMModel
+from main.utils.create_heatmap import create_heatmap_matrix
+from main.utils.calc_time_delta import calc_time_delta
+from main.utils.calc_profit import profit_simulation
 
 def get_range_input(param_name: str):
     if param_name == "Volatility (σ)":
