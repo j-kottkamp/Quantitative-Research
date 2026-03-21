@@ -1,5 +1,5 @@
-from imports import np, pd, plt, st, random
-from utils.johansen_test import main
+from main.imports import np, pd, plt, st, random
+from main.utils.johansen_test import main
 
 class PairsTradingConfig:
     def __init__(self):

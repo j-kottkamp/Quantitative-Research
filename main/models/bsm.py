@@ -1,6 +1,6 @@
 
-from imports import np
-from utils.std_normal_cdf import standard_normal_cdf
+from main.imports import np
+from main.utils.std_normal_cdf import standard_normal_cdf
 
 class BSMModel:
     def __init__(self, S=100, K=100, T=1, r=0.05, sigma=0.2):

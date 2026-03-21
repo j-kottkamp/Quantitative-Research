@@ -1,5 +1,5 @@
-from imports import np
-from models.bsm import BSMModel
+from main.imports import np
+from main.models.bsm import BSMModel
 
 
 def create_heatmap_matrix(S, K, T, r, sigma, index, columns, x_min, x_max, y_min, y_max):

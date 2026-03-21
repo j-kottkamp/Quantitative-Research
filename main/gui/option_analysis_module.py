@@ -1,8 +1,8 @@
-from imports import st, np, plt, sns, pd
-from utils.live_option_data import OptionData
-from models.msm import MSMModel
-from models.bsm import BSMModel
-from utils.live_stock_data import get_stock_data
+from main.imports import st, np, plt, sns, pd
+from main.utils.live_option_data import OptionData
+from main.models.msm import MSMModel
+from main.models.bsm import BSMModel
+from main.utils.live_stock_data import get_stock_data
 
 class OptionAnalysisConfig:
     def __init__(self):

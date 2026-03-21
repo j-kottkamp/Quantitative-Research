@@ -1,6 +1,6 @@
-from imports import np
-from utils.gbm_generator import geometric_brownian_motion
-from models.msm import MSMModel
+from main.imports import np
+from main.utils.gbm_generator import geometric_brownian_motion
+from main.models.msm import MSMModel
 
 def profit_simulation(option_price=10, S=100, K=100, r=0.05, sigma=0.2, T=1, option_type="call", model="msm"):
     N = int(T * 252) # Number days to generate

@@ -1,4 +1,4 @@
-from imports import requests, json, pd, datetime, os, load_dotenv
+from main.imports import requests, json, pd, datetime, os, load_dotenv
 
 
 def get_stock_data(data):

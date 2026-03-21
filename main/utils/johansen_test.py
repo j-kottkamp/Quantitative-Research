@@ -1,5 +1,5 @@
-from imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant, st
-from utils.live_stock_data import get_stock_data
+from main.imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant, st
+from main.utils.live_stock_data import get_stock_data
 
 '''
 You have found the "hidden Gem" of this repo. 

@@ -1,4 +1,4 @@
-from utils.live_option_data import OptionData
+from main.utils.live_option_data import OptionData
 
 def main():
     # Available data is:

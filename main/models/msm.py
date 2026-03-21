@@ -1,4 +1,4 @@
-from imports import np, plt
+from main.imports import np, plt
 
 class MSMModel:
     def __init__(self, k=8, m0=0.8, m1=1.2, gamma=None, sigma=0.2, S=100, K=100, r=0.05, T=1, dt=1/252):

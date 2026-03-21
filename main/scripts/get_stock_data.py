@@ -1,4 +1,4 @@
-from utils.live_stock_data import get_stock_data
+from main.utils.live_stock_data import get_stock_data
 
 
 def main():

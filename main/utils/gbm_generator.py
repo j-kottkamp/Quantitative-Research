@@ -1,4 +1,4 @@
-from imports import np, plt, time, os, st
+from main.imports import np, plt, time, os, st
 
 def geometric_brownian_motion(S0=100, mu=0.07, sigma=0.2, T=1, n_sims=10000000):
     '''

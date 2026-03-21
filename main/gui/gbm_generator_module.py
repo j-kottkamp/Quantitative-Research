@@ -1,7 +1,7 @@
-from imports import st, datetime, plt, np, scipy, pd, os
-from utils.gbm_generator import geometric_brownian_motion
-from utils.gbm_generator import gbm_memmap
-from utils.calc_time_delta import calc_time_delta
+from main.imports import st, datetime, plt, np, scipy, pd, os
+from main.utils.gbm_generator import geometric_brownian_motion
+from main.utils.gbm_generator import gbm_memmap
+from main.utils.calc_time_delta import calc_time_delta
 
 
 class GBMGeneratorConfig:

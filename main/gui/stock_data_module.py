@@ -1,5 +1,5 @@
-from imports import st, np, pd, plt, datetime, px, go
-from utils.live_stock_data import get_stock_data
+from main.imports import st, np, pd, plt, datetime, px, go
+from main.utils.live_stock_data import get_stock_data
 
 class StockDataConfig:
     def __init__(self):
