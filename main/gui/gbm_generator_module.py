@@ -77,9 +77,8 @@ class GBMGeneratorConfig:
         
         paths , conf_intervals = st.columns(2)
         with paths:
-            n_lines = min(self.n_lines, S.shape[1])
-            line_numbers = np.random.randint(0, self.n_sims, size=n_lines)
-            lines = S[line_numbers, :]
+            n_lines = min(self.n_lines, S.shape[0])  # can't plot more paths than were simulated
+            line_numbers = np.random.choice(self.n_sims, size=n_lines, replace=False)
 
             fig, ax = plt.subplots(figsize=(10, 6))
             if n_lines == 1:

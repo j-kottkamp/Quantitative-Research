@@ -29,14 +29,22 @@ def get_stock_data(data):
         "APCA-API-SECRET-KEY": secret_key
     }
 
+    if not api_key or not secret_key:
+        raise RuntimeError(
+            "Missing Alpaca API keys. Copy .env.example to .env in the project root and fill in API_KEY and API_SECRET_KEY."
+        )
+
     search = url1 if not live else url2
-    response = requests.get(search, headers=headers)
+    response = requests.get(search, headers=headers, timeout=30)
+    if response.status_code != 200:
+        raise RuntimeError(f"Alpaca API request for {symbol} failed ({response.status_code}): {response.text[:200]}")
     data = json.loads(response.text)
-    
-    try:
-        return format_data(data, symbol)
-    except:
-        print(data)
+
+    bars = (data.get("bars") or {}).get(symbol)
+    if not bars:
+        raise ValueError(f"No price data returned for '{symbol}'. Check the ticker symbol and date range.")
+
+    return format_data(data, symbol)
 
 
 def format_data(data, symbol):

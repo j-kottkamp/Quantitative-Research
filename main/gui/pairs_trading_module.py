@@ -1,5 +1,7 @@
 from main.imports import np, pd, plt, st, random
-from main.utils.johansen_test import main
+from main.utils.johansen_test import main, NotCointegratedError
+
+MAX_RANDOM_ATTEMPTS = 10
 
 class PairsTradingConfig:
     def __init__(self):
@@ -96,26 +98,39 @@ class PairsTradingConfig:
             st.write("**Z-score (first 10 rows):**")
             st.dataframe(z_score.head(10))
     
-    def pairs_trading_default(self):
-        
-        
-        random_pair = self.default_sidebar()
-        if not random_pair:
-            pair = self.create_pair()
-            result_dict = main(pairs=pair)
-            
-        else:
-            cointegrated = False
-            while not cointegrated:
-                pair = [random.choice(self.random_pairs)]
+    def find_random_cointegrated_pair(self):
+        candidates = random.sample(self.random_pairs, min(MAX_RANDOM_ATTEMPTS, len(self.random_pairs)))
+        with st.spinner("Searching for a cointegrated pair..."):
+            for pair in candidates:
                 try:
-                    result_dict = main(pairs=pair)
-                    cointegrated = True
-                except:
-                    continue
-        
-        
+                    return main(pairs=[pair])
+                except (NotCointegratedError, ValueError):
+                    continue  # not cointegrated / no data for this pair -> try the next one
+        st.warning(f"None of {len(candidates)} random pairs was cointegrated. Click 'Generate Random Pair' to try again.")
+        return None
+
+    def pairs_trading_default(self):
+        random_pair = self.default_sidebar()
+
+        try:
+            if random_pair:
+                result_dict = self.find_random_cointegrated_pair()
+            else:
+                result_dict = main(pairs=self.create_pair())
+        except NotCointegratedError as e:
+            reason = e.skipped.get(f"{self.ticker_1} & {self.ticker_2}", "")
+            if reason.startswith("not cointegrated"):
+                st.error(f"The pair {self.ticker_1} & {self.ticker_2} is not cointegrated.")
+            else:
+                st.error(reason or str(e))  # e.g. no price data for a ticker
+            st.info("Try different pairs or click random pair generator in the sidebar.")
+            return
+        except (ValueError, RuntimeError) as e:  # bad ticker / missing API keys / API failure
+            st.error(str(e))
+            return
+
+        if result_dict is None:
+            return
+
         st.dataframe(result_dict["results"])
         self.plot_metrics(result_dict)
-        
-        

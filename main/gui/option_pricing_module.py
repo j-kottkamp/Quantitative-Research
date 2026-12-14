@@ -121,7 +121,7 @@ class OptionPricingConfig:
     def profit_calculations(self, type, model):
         profit = {}        
         profit[type] = profit_simulation(option_price=self.market_price, S=self.S, K=self.K, 
-                                         r=self.r, sigma=self.sigma, T=self.T, option_type=type)
+                                         r=self.r, sigma=self.sigma, T=self.T, option_type=type, model=model)
         
         avg_profit, roi = profit[type]
         net_profit = avg_profit * self.n_options
@@ -141,7 +141,7 @@ class OptionPricingConfig:
         with col2:
             st.metric("Avg Profit/Option", f"${avg_profit:.4f}")
         with col3:
-            st.metric("ROI", f"{roi:.2f}%")
+            st.metric("ROI", "n/a" if np.isnan(roi) else f"{roi:.2f}%")
         
         if model == "bsm":
             st.caption("Calculated from Black-Scholes-Merton model using 1M paths of Geometric Brownian Motion")
@@ -169,7 +169,7 @@ class OptionPricingConfig:
         
         params_df = pd.DataFrame({
             "Parameter": ["Spot Price", "Strike Price", "Risk-free Rate", "Volatility", "Time to Maturity"],
-            "Value": [self.S, self.K, f"{self.r:.2%}", f"{self.sigma:.2%}", f"{self.T:.2f} years"]
+            "Value": [f"{self.S:,.2f}", f"{self.K:,.2f}", f"{self.r:.2%}", f"{self.sigma:.2%}", f"{self.T:.2f} years"]
         })
         st.table(params_df)
         
@@ -186,9 +186,9 @@ class OptionPricingConfig:
         
         params_df = pd.DataFrame({
             "Parameter": ["Spot Price", "Strike Price", "Risk-free Rate", "Volatility", "Time to Maturity"],
-            "Value": [self.S, self.K, f"{self.r:.2%}", f"{self.sigma:.2%}", f"{self.T:.2f} years"]
+            "Value": [f"{self.S:,.2f}", f"{self.K:,.2f}", f"{self.r:.2%}", f"{self.sigma:.2%}", f"{self.T:.2f} years"]
         })
-        st.table(params_df.style)
+        st.table(params_df)
         
         self.show_option_prices()
                

@@ -1,4 +1,4 @@
-from main.imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant, st
+from main.imports import np, pd, coint_johansen, adfuller, plt, datetime, VAR, OLS, add_constant
 from main.utils.live_stock_data import get_stock_data
 
 '''
@@ -7,6 +7,16 @@ This is still work in progress, but expect to see this part implemented in the G
 Till then, feel free to try it out yourself, as always "cd main" then "python -m scripts.johansen_test".
 Also if you'd like to connect or add to this repository, my inbox is always open.
 '''
+
+class NotCointegratedError(ValueError):
+    """None of the requested pairs passed the Johansen cointegration test."""
+    def __init__(self, message, skipped=None):
+        super().__init__(message)
+        self.skipped = skipped or {}  # {pair name: reason}
+
+
+MIN_OBSERVATIONS = 60  # 30 bars rolling z-score window + room for lags and the backtest
+
 
 def build_data(tickers = ["PEP", "KO"]):
     data = {"ticker": None,
@@ -19,15 +29,21 @@ def build_data(tickers = ["PEP", "KO"]):
                 "end": "2025-06-25", 
                 "live": False} # If live, neither start nor end parameters are required. Returns "limit" bars.
 
-    Y = pd.DataFrame()
+    series = []
 
     for ticker in tickers:
         data["ticker"] = ticker
         df = get_stock_data(data)
-        
-        Y[ticker] = df["close"]
-        
-    Y = Y.dropna()
+        # Index by timestamp so both series are matched bar-by-bar in time, not by row position
+        # (one ticker missing a bar would otherwise shift every later price against the other).
+        series.append(df.set_index("timestamps")["close"].rename(ticker))
+
+    Y = pd.concat(series, axis=1, join="inner").dropna()
+
+    if len(Y) < MIN_OBSERVATIONS:
+        raise ValueError(
+            f"Only {len(Y)} overlapping bars for {tickers[0]} & {tickers[1]}, need at least {MIN_OBSERVATIONS}."
+        )
     return Y, tickers
 
 def select_optimal_lag(Y, maxlags=10):
@@ -39,10 +55,13 @@ def select_optimal_lag(Y, maxlags=10):
 def johansen_cointegration(Y, det_order=0, k_ar_diff=1):
     result = coint_johansen(Y, det_order=det_order, k_ar_diff=k_ar_diff)
 
+    # Sequential trace test: rank r is the number of hypotheses "rank <= i" rejected before the first non-rejection
     r = 0
-    for i, trace_stat in enumerate(result.lr1):
-        if trace_stat > result.cvt[i, 2]:  # 1=95% confidence level
+    for i, trace_stat in enumerate(np.real(result.lr1)):
+        if trace_stat > result.cvt[i, 2]:  # cvt columns: 0=90%, 1=95%, 2=99% confidence level
             r += 1
+        else:
+            break
     return result, r
 
 def normalize_vector(v):
@@ -53,9 +72,13 @@ def check_spread_stationarity(spread):
     return pval
 
 def analyze_results(Y, result, r):
-    vectors = result.evec[:, :r]
+    # Newer statsmodels/numpy can return the eigenvectors as complex numbers with ~0 imaginary part;
+    # that would make the hedge ratio, spread, z-score and pnl complex. Keep the real part.
+    vectors = np.real(result.evec)[:, :r]
     first_vector = normalize_vector(vectors[:, 0])
-    spread = Y.values @ vectors[:, 0]
+    # Build the spread from the normalized vector so it really is "stock1 + beta * stock2".
+    # With the raw eigenvector the sign can be flipped, which inverts the z-score and every trade.
+    spread = Y.values @ first_vector
     pval = check_spread_stationarity(spread)
     return first_vector, spread, pval
 
@@ -63,7 +86,7 @@ def estimate_half_life(spread):
     spread_lag = spread[:-1]
     delta_spread = np.diff(spread)
     model = OLS(delta_spread, add_constant(spread_lag)).fit()
-    theta = model.params[1]
+    theta = np.asarray(model.params)[1]
     return -np.log(2) / theta if theta != 0 else np.inf
 
 def backtest_pair(Y, vector, spread, z_score, entry_z=1.5, exit_z=0.0, cost=0.00):
@@ -74,7 +97,7 @@ def backtest_pair(Y, vector, spread, z_score, entry_z=1.5, exit_z=0.0, cost=0.00
     entry_index = None
 
     for t in range(30, len(z_score)):
-        z = z_score[t]
+        z = z_score.iloc[t]
 
         if position is None:
             if z < -entry_z:
@@ -85,26 +108,26 @@ def backtest_pair(Y, vector, spread, z_score, entry_z=1.5, exit_z=0.0, cost=0.00
                 entry_index = t
 
         elif position == 'long' and z >= exit_z:
-            # Long: buy stock1, sell beta * stock2
+            # Long the spread (stock1 + beta * stock2): 1x stock1 and beta x stock2 (beta < 0 means short stock2)
             exit_index = t
             pnl_stock1 = Y.iloc[exit_index, 0] - Y.iloc[entry_index, 0]
-            pnl_stock2 = -(Y.iloc[exit_index, 1] - Y.iloc[entry_index, 1]) * beta
+            pnl_stock2 = (Y.iloc[exit_index, 1] - Y.iloc[entry_index, 1]) * beta
             gross_pnl = pnl_stock1 + pnl_stock2
             total_cost = cost * (abs(Y.iloc[entry_index, 0]) + abs(beta * Y.iloc[entry_index, 1])) * 2 # x% of both entry values. Times two if selling results in additional transaction fees
             trades.append({"type": "long", "entry": entry_index, "exit": exit_index, "pnl": gross_pnl - total_cost})
             position = None
 
         elif position == 'short' and z <= exit_z:
-            # Short: sell stock1, buy beta * stock2
+            # Short the spread: the exact opposite position of the long
             exit_index = t
             pnl_stock1 = -(Y.iloc[exit_index, 0] - Y.iloc[entry_index, 0])
-            pnl_stock2 = (Y.iloc[exit_index, 1] - Y.iloc[entry_index, 1]) * beta
+            pnl_stock2 = -(Y.iloc[exit_index, 1] - Y.iloc[entry_index, 1]) * beta
             gross_pnl = pnl_stock1 + pnl_stock2
             total_cost = cost * (abs(Y.iloc[entry_index, 0]) + abs(beta * Y.iloc[entry_index, 1])) * 2 # x% of both entry values. Times two if selling results in additional transaction fees
             trades.append({"type": "short", "entry": entry_index, "exit": exit_index, "pnl": gross_pnl - total_cost})
             position = None
 
-    return pd.DataFrame(trades)
+    return pd.DataFrame(trades, columns=["type", "entry", "exit", "pnl"])
 
 def plot_metrics(Y, tickers, vector, spread, pval, z_score):
     fig, axs = plt.subplots(3, 1, figsize=(12, 10), sharex=True)
@@ -134,114 +157,122 @@ def plot_metrics(Y, tickers, vector, spread, pval, z_score):
     plt.tight_layout(rect=[0, 0, 1, 0.96])
     plt.show()
 
-def main(pairs, backtest=True, plot=False):
+def main(pairs=[["PEP", "KO"]], backtest=True, plot=False):
     '''
     - pairs: 2d list with each item containing 2 correct ticker symbols in string
     format.
-    Returns:
-    - vector: 1d list with each item being a float representing the beta of the ticker.
+    Returns a dict with:
+    - results: DataFrame with one row per cointegrated pair, sorted by sharpe
+    - filtered_results: the rows of "results" that pass the quality filters
+    - skipped: {pair: reason} for pairs without data or without cointegration
+    and, for the best cointegrated pair:
+    - hedge_ratio_vector: 1d list with each item being a float representing the beta of the ticker.
     Normalized to ticker one so should be [1. , -x.x]
     - pval: result of the adf test, representing the stationarity of the spread. 
     The smaller the more stationary the spread is. Optimal < 0.001
-    - strength: 1 represents a 99% confidence in cointegration
+    - stock_df, tickers, spread, z_score, trades
+    Raises NotCointegratedError if no pair is cointegrated.
+    Missing API keys / failed API requests are raised as RuntimeError.
     '''
     results = []
-    trade_dfs = {}
+    details = {}
+    skipped = {}
 
     for pair in pairs:
-        Y, tickers = build_data(tickers = pair)
+        name = f"{pair[0]} & {pair[1]}"
+        try:
+            Y, tickers = build_data(tickers = pair)
+        except ValueError as e:  # no / too little data for this pair
+            skipped[name] = str(e)
+            continue
 
         optimal_lag = select_optimal_lag(Y)
-        result, coint_rank = johansen_cointegration(Y, det_order=0, k_ar_diff=optimal_lag)
+        # The Johansen test works on the VECM form, which has one lag fewer (in differences)
+        # than the VAR in levels: VAR(p) -> k_ar_diff = p - 1
+        k_ar_diff = max(optimal_lag - 1, 0)
+        result, coint_rank = johansen_cointegration(Y, det_order=0, k_ar_diff=k_ar_diff)
 
-        if coint_rank >= 1:
-            vector, spread, pval = analyze_results(Y, result, coint_rank)
-            half_life = estimate_half_life(spread)
-            strength = result.lr1[0] / result.cvt[0, 1] # trace stat / 95% confidence value
-            
-            spread = pd.Series(spread)
-            z_score = (spread - spread.rolling(30).mean()) / spread.rolling(30).std() # z_score (moving average)
-            
-            trade_df = backtest_pair(Y, vector, spread, z_score)
-            num_trades = len(trade_df["exit"])
+        if coint_rank < 1:
+            skipped[name] = "not cointegrated (Johansen trace test, 99%)"
+            continue
 
-            sharpe = trade_df["pnl"].sum() / trade_df["pnl"].std()
-            pnl_per_trade = trade_df["pnl"].sum() / num_trades
-            
-            results.append({
-                "pair": f"{tickers[0]} & {tickers[1]}",
-                "pnl": trade_df['pnl'].sum(),
-                "sharpe": sharpe,
-                "p_value": pval,
-                "half_life": half_life,
-                "cointegration_strength": strength,
-                "pnl_per_trade": pnl_per_trade,
-                "num_trades": num_trades,
-                "z_score_mean": np.mean(z_score),
-            })
-            
-            trade_dfs[f"{tickers[0]} & {tickers[1]}"] = trade_df
-
-            
-            # --- plotting ---
-            if plot:
-                print(f"Spread is {pval:.4f} away from being stationary")
-                print(f"Spread = {tickers[0]} + {vector[1]} {tickers[1]}")
-                print(f"An increase of 1 in {tickers[1]} results in an expected increase of {abs(vector[1]):.4f} in {tickers[0]} (long-term equilibrium)\n")
-                
-                plot_metrics(Y, tickers, vector, spread, pval, z_score)
-            # --- plotting ---
+        vector, spread, pval = analyze_results(Y, result, coint_rank)
+        half_life = estimate_half_life(spread)
+        strength = np.real(result.lr1[0]) / result.cvt[0, 1] # trace stat / 95% confidence value
         
-        else:
-            try:
-                st.error(f"The pair {tickers[0]} & {tickers[1]} is not cointegrated.")
-                st.info("Try different pairs or click random pair generator in the sidebar.")
-                break
-                
-            except:
-                raise ValueError(f"The pair {tickers[0]} & {tickers[1]} is not cointegrated.")
+        spread = pd.Series(spread, index=Y.index)
+        z_score = (spread - spread.rolling(30).mean()) / spread.rolling(30).std() # z_score (moving average)
+        
+        trade_df = backtest_pair(Y, vector, spread, z_score) if backtest else pd.DataFrame(columns=["type", "entry", "exit", "pnl"])
+        num_trades = len(trade_df)
+        total_pnl = trade_df["pnl"].sum()
+        pnl_std = trade_df["pnl"].std()
+
+        sharpe = total_pnl / pnl_std if num_trades > 1 and pnl_std > 0 else np.nan
+        pnl_per_trade = total_pnl / num_trades if num_trades > 0 else np.nan
+        
+        results.append({
+            "pair": name,
+            "pnl": total_pnl,
+            "sharpe": sharpe,
+            "p_value": pval,
+            "half_life": half_life,
+            "cointegration_strength": strength,
+            "pnl_per_trade": pnl_per_trade,
+            "num_trades": num_trades,
+            "z_score_mean": z_score.mean(),
+        })
+        
+        details[name] = {
+            "stock_df": Y,
+            "tickers": tickers,
+            "hedge_ratio_vector": vector,
+            "spread": spread,
+            "pval": pval,
+            "z_score": z_score,
+            "trades": trade_df,
+        }
+
+        # --- plotting ---
+        if plot:
+            print(f"Spread is {pval:.4f} away from being stationary")
+            print(f"Spread = {tickers[0]} + {vector[1]} {tickers[1]}")
+            print(f"An increase of 1 in {tickers[1]} results in an expected increase of {abs(vector[1]):.4f} in {tickers[0]} (long-term equilibrium)\n")
             
-            
-            
-            
+            plot_metrics(Y, tickers, vector, spread, pval, z_score)
+        # --- plotting ---
+
+    if not results:
+        reasons = "; ".join(f"{pair}: {reason}" for pair, reason in skipped.items())
+        raise NotCointegratedError(f"No cointegrated pair found. {reasons}", skipped=skipped)
+
     results_df = pd.DataFrame(results)
-    
-    print("All Results data \n", results_df.head(20))
+    results_df = results_df.sort_values(by="sharpe", ascending=False, na_position="last")
+    results_df.reset_index(drop=True, inplace=True)
 
     results_df_filtered = results_df[
         (results_df["p_value"] < 0.02) &
         (results_df["cointegration_strength"] > 1) &
         (results_df["half_life"] > 2) & (results_df["half_life"] < 10) &
         (results_df["pnl_per_trade"] > 0.5)
-    ]
-    
-    results_df = results_df.sort_values(by="sharpe", ascending=False)
-    results_df.reset_index(drop=True, inplace=True)
-    results_df_filtered = results_df_filtered.sort_values(by="sharpe", ascending=False)
-    results_df_filtered.reset_index(drop=True, inplace=True)
+    ].reset_index(drop=True)
 
-    print("Results data")
-    print(results_df.head(20))
-    print("\nFiltered Results data")
-    print(results_df_filtered.head(20))
-    
-    for pair in results_df_filtered["pair"]:
-        print(f"\n{pair}")
-        print(trade_dfs[pair])
-    
-    try:
-        result_dict = {
-            "results": results_df, 
-            "stock_df": Y, 
-            "tickers": tickers, 
-            "hedge_ratio_vector": vector, 
-            "spread": spread, 
-            "pval": pval, 
-            "z_score": z_score
-        }
-        return result_dict
-    except:
-        return results_df
+    if plot:
+        print("Results data")
+        print(results_df.head(20))
+        print("\nFiltered Results data")
+        print(results_df_filtered.head(20))
+        for pair in results_df_filtered["pair"]:
+            print(f"\n{pair}")
+            print(details[pair]["trades"])
+
+    best_pair = results_df["pair"].iloc[0]
+    return {
+        "results": results_df,
+        "filtered_results": results_df_filtered,
+        "skipped": skipped,
+        **details[best_pair],
+    }
     
 if __name__ == "__main__":
-    main()
+    main(plot=True)

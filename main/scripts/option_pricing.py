@@ -47,7 +47,7 @@ def main():
             "end": "2024-04-26",
             "live": False}
 
-    if optionType == "call" or "put":
+    if optionType in ("call", "put"):
         
         if pricingMethod == "bsm":
             model = BSMModel(S=S, 
@@ -55,7 +55,7 @@ def main():
                              T=T, 
                              r=r, 
                              sigma=sigma)
-            fairValue = model.price_option(optionType=optionType)
+            fairValue = model.price_option(option_type=optionType)
             print("--- Black-Scholes-Merton ---")
             print(f"The fair value of the {optionType} option is: {fairValue:.4f}")
         
@@ -64,13 +64,14 @@ def main():
             k=k,
             m0=m0,
             m1=m1,
-            sigma_base=sigma,
-            S0=S,
+            sigma=sigma,
+            S=S,
+            K=K,
             r=r,
             T=T,
             dt=dt
         )
-            fairValue, _ = model.price_option(option_type=optionType, n_sims=n)
+            fairValue = model.price_option(option_type=optionType, n_sims=n)
             print("--- Markov-Switching Multifractal ---")
             print(f"The fair value of the {optionType} option is: {fairValue:.4f}")
             

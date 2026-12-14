@@ -22,7 +22,9 @@ class MSMModel:
         self.r = r
         self.T = T
         self.dt = dt
-        self.n_steps = int(T / dt)
+        # round() instead of int(): T/dt like (21/252)/(1/252) can come out as 20.999... and lose a step
+        self.n_steps = max(int(round(T / dt)), 0)
+        self._terminal_cache = {}
         
         if gamma is None:
             self.gamma = np.array([0.5 * (4 ** (1 - i)) for i in range(1, k+1)]) # Simplified version to lower computational cost
@@ -55,24 +57,36 @@ class MSMModel:
         S_T = np.exp(logS)
         return S_T
 
-    def price_option(self, option_type='call', n_sims=100000):
+    def price_option(self, option_type='call', n_sims=100000, return_paths=False):
         """
             K (float): Strike price.
             option_type (str): 'call' or 'put'.
             n_sims: Number of simulations. Preferably 100000 for optimal performance results 
+            return_paths: Also return the simulated terminal prices S_T (e.g. for a histogram)
         """
-        S_T = self.monte_carlo_simulate(n_sims)
+        if option_type not in ('call', 'put'):
+            raise ValueError("option_type must be 'call' or 'put'")
+
+        if self.T <= 0:
+            # Expired option: intrinsic value only
+            S_T = np.full(n_sims, float(self.S))
+        else:
+            # Reuse one simulation for call and put (consistent put-call parity, half the runtime)
+            if n_sims not in self._terminal_cache:
+                self._terminal_cache[n_sims] = self.monte_carlo_simulate(n_sims)
+            S_T = self._terminal_cache[n_sims]
+
         if option_type == 'call':
             payoffs = np.maximum(S_T - self.K, 0)
         elif option_type == 'put':
             payoffs = np.maximum(self.K - S_T, 0)
         else:
             raise ValueError("option_type must be 'call' or 'put'")
-        discount_factor = np.exp(-self.r * self.T)
+        discount_factor = np.exp(-self.r * max(self.T, 0))
         price = discount_factor * np.mean(payoffs)
-        
-        if __name__ == "__main__":
-            return price, S_T # return S_T only for histogram when running from this file (alone)
+
+        if return_paths:
+            return price, S_T
         return price
     
     def simulate_paths(self, n_paths=20):
@@ -112,7 +126,7 @@ if __name__ == "__main__":
         dt=1/252
     )
     
-    call_price, S_T = model.price_option(option_type='call', n_sims=100000)
+    call_price, S_T = model.price_option(option_type='call', n_sims=100000, return_paths=True)
     
     simulated_paths = model.simulate_paths(n_paths=1)
     time_grid = np.linspace(0, model.T, model.n_steps + 1)

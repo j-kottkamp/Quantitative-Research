@@ -1,3 +1,11 @@
+import os
+import sys
+
+# Allow "cd main && streamlit run scripts/open_gui.py": put the project root on sys.path
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 from main.gui.option_pricing_module import OptionPricingConfig
 from main.gui.option_analysis_module import OptionAnalysisConfig
 from main.gui.gbm_generator_module import GBMGeneratorConfig
